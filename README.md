@@ -8,7 +8,7 @@ serve uma interface de controle no navegador.
 ┌──────────────┐      Wi-Fi (AP)       ┌──────────────┐
 │  Celular /   │ ────────────────────► │  NodeMCU     │      ┌─────────────┐
 │  Navegador   │   192.168.4.1         │  ESP8266     │ ───► │ Driver      │
-│              │ ◄──────────────────── │              │ PWM  │ L298N/etc   │ ──► 4 motores
+│              │ ◄──────────────────── │              │      │ L298N/etc   │ ──► 4 motores
 └──────────────┘      resposta         └──────────────┘      └─────────────┘
 ```
 
@@ -18,7 +18,7 @@ serve uma interface de controle no navegador.
 
 1. O ESP8266 sobe um **ponto de acesso** chamado `Carrinho_4WD`.
 2. Você conecta o celular nessa rede e abre `192.168.4.1` (ou `carrinho.local`).
-3. A interface mostra uma **cruz de 4 setas** e um **slider de velocidade**.
+3. A interface mostra uma **cruz de 4 setas** para controle do carrinho.
 4. Segurando uma seta, o navegador reenvia o comando **a cada 250 ms**.
 5. Se nenhum comando chegar em **600 ms**, o carrinho **para sozinho**
    (*failsafe*) — cobre Wi-Fi caindo, navegador fechando ou página travando.
@@ -40,13 +40,9 @@ serve uma interface de controle no navegador.
 - **NodeMCU ESP8266** (ESP-12E) — placa usada para desenvolver e testar
 - **Driver de motores** com entradas `IN1..IN4` e enables `ENA`/`ENB`
   (L298N ou equivalente)
-- **4 motores CC** de 12V (ou a tensão da sua bateria) — 2 por lado
+- **4 motores CC** de 3V-6v — 2 por lado
 - Bateria / fonte para os motores
 - Fios
-
-> **ESP8266 não tolera 5V.** Os jumpers `ENA`/`ENB` do driver **devem estar
-> removidos**, senão os 5V do driver vão direto para o GPIO e queimam a placa.
-> O enable precisa ser alimentado pelos 3,3V do próprio NodeMCU.
 
 ### Pinagem
 
@@ -56,10 +52,8 @@ serve uma interface de controle no navegador.
 | IN2 — motor esquerdo | **D2** | GPIO4 | Pino mais seguro da placa |
 | IN3 — motor direito | **D5** | GPIO14 | |
 | IN4 — motor direito | **D6** | GPIO12 | |
-| ENA — PWM esquerdo | **D7** | GPIO13 | Velocidade do lado esquerdo |
-| ENB — PWM direito | **D8** | GPIO15 | Velocidade do lado direito |
 
-**Lado esquerdo** = IN1 + IN2 + ENA · **Lado direito** = IN3 + IN4 + ENB
+**Lado esquerdo** = IN1 + IN2 · **Lado direito** = IN3 + IN4
 
 Pinos que **não podem** ser usados:
 
