@@ -15,7 +15,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     :root {
       --bg: #0b0b1a;
       --surface: #13132b;
-      --surface-light: #1c1c3a;
       --accent: #00e5ff;
       --accent-dim: #005f6b;
       --text: #e8eaed;
@@ -111,54 +110,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
       transform: scale(0.93);
     }
 
-    .speed-box {
-      width: 100%;
-      max-width: 270px;
-      background: var(--surface);
-      border-radius: var(--radius);
-      padding: 14px 18px;
-      border: 1px solid rgba(255,255,255,0.05);
-    }
-    .speed-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .speed-lbl {
-      font-size: 0.65rem;
-      letter-spacing: 0.1em;
-      color: var(--muted);
-    }
-    .speed-num {
-      font-size: 1rem;
-      font-weight: 600;
-      color: var(--accent);
-    }
-    input[type="range"] {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 6px;
-      background: var(--surface-light);
-      border-radius: 3px;
-      outline: none;
-      cursor: pointer;
-      touch-action: auto;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 22px; height: 22px;
-      background: var(--accent);
-      border-radius: 50%;
-      box-shadow: 0 0 10px rgba(0,229,255,0.4);
-    }
-    input[type="range"]::-moz-range-thumb {
-      width: 22px; height: 22px;
-      background: var(--accent);
-      border: none;
-      border-radius: 50%;
-    }
     .foot {
       font-size: 0.6rem;
       color: var(--muted);
@@ -190,14 +141,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
       <span class="vazio"></span>
     </div>
 
-    <div class="speed-box">
-      <div class="speed-row">
-        <span class="speed-lbl">VELOCIDADE</span>
-        <span class="speed-num" id="sval">100%</span>
-      </div>
-      <input type="range" min="10" max="100" value="100" id="sld">
-    </div>
-
     <div class="foot">192.168.4.1 &middot; carrinho.local</div>
   </div>
 
@@ -205,8 +148,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     const dpad = document.getElementById('dpad');
     const dot  = document.getElementById('dot');
     const stxt = document.getElementById('stxt');
-    const sld  = document.getElementById('sld');
-    const sval = document.getElementById('sval');
 
     let cmdCur = null;
     let hb = null;
@@ -234,18 +175,6 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
             send(proximo);
           }
         });
-    }
-
-    let spdDb = null;
-    function sendSpd(pct) {
-      clearTimeout(spdDb);
-      spdDb = setTimeout(() => {
-        const c = new AbortController();
-        const t = setTimeout(() => c.abort(), 350);
-        fetch('/speed?v=' + Math.round(pct * 2.55), { signal: c.signal })
-          .catch(() => {})
-          .finally(() => clearTimeout(t));
-      }, 70);
     }
 
     function online(ok) {
@@ -298,15 +227,8 @@ const char INDEX_HTML[] PROGMEM = R"rawliteral(
     dpad.addEventListener('pointercancel', () => stop());
     dpad.addEventListener('pointerleave', () => stop());
 
-    sld.addEventListener('input', () => {
-      const v = parseInt(sld.value);
-      sval.textContent = v + '%';
-      sendSpd(v);
-    });
-
-    // Permite touchmove apenas no slider de velocidade
+    // Evita scroll acidental da pagina ao arrastar o dedo
     document.addEventListener('touchmove', e => {
-      if (e.target === sld) return;
       e.preventDefault();
     }, { passive: false });
   </script>

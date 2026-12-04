@@ -29,11 +29,11 @@ reverta para o formato monolítico.**
 
 ```
 4wd/
-├── 4wd.ino    setup() e loop()            ~58 linhas
-├── config.h   pinagem, Wi-Fi, constantes  ~57 linhas
-├── motores.h  movimento + tabela          ~75 linhas  ← fonte da verdade
-├── rotas.h    registro HTTP               ~47 linhas
-├── web.h      interface HTML/CSS/JS       ~320 linhas
+├── 4wd.ino    setup() e loop()            ~67 linhas
+├── config.h   pinagem, Wi-Fi, constantes  ~49 linhas
+├── motores.h  movimento + tabela          ~64 linhas  ← fonte da verdade
+├── rotas.h    registro HTTP               ~45 linhas
+├── web.h      interface HTML/CSS/JS       ~237 linhas
 ├── README.md  doc para humanos
 └── AGENTS.md  este arquivo
 ```
@@ -45,8 +45,6 @@ toque na seta
   └► JS go() ── heartbeat 250ms ──► GET /frente
         └► rotas.h: lambda da tabela COMANDOS[]
               └► motores.h executar() → mover(esq, dir, nome)
-                    ├─ analogWrite(ENA, |esq|)     PWM
-                    ├─ analogWrite(ENB, |dir|)
                     ├─ motorLado(IN1,IN2,esq)      sentido
                     ├─ motorLado(IN3,IN4,dir)
                     └─ dbg("[MOTOR] ...")          1 linha de log
@@ -85,13 +83,12 @@ Teste mental obrigatório antes de entregar qualquer mudança:
 | 1 | Toda rota de movimento **deve** atribuir `ultimoComando = millis()` | `rotas.h` |
 | 2 | `/parar` define `ultimoComando = 0` (desarma o failsafe) | `rotas.h` |
 | 3 | `TIMEOUT_MS` (600) deve ficar **muito acima** do heartbeat JS (250). Se mexer em um, mexa no outro | `config.h` + `web.h` |
-| 4 | Formatos de resposta: `/ping`→`pong`, movimentos→`OK`, `/speed`→**o número** da velocidade | `rotas.h` |
+| 4 | Formatos de resposta: `/ping`→`pong`, movimentos e `/parar`→`OK` | `rotas.h` |
 | 5 | O JS envia **no máximo 1 requisição em voo**, com fila de 1 posição — senão o ESP trava os sockets e o `parar` é perdido | `web.h` |
 | 6 | O HTML **tem** de ficar em `PROGMEM` — a RAM da ESP8266 é só 80 KB | `web.h` |
-| 7 | `analogWriteRange(PWM_MAX)` **não pode ser removido** — redundante na core 3.x, mas essencial na 2.x (padrão 1023 = motor a 25%) | `motores.h` |
-| 8 | `parar()` deve ser chamado no fim de `iniciarMotores()` (motores parados no boot) | `motores.h` |
-| 9 | Os 4 arquivos `.h` usam `#pragma once` e são incluídos uma única vez (definições de objeto global) | todos |
-| 10 | Só **4** botões de movimento — sem diagonais, sem botão ■ parar | `web.h` |
+| 7 | `parar()` deve ser chamado no fim de `iniciarMotores()` (motores parados no boot) | `motores.h` |
+| 8 | Os 4 arquivos `.h` usam `#pragma once` e são incluídos uma única vez (definições de objeto global) | todos |
+| 9 | Só **4** botões de movimento — sem diagonais, sem botão ■ parar, sem slider de velocidade | `web.h` |
 
 ---
 
@@ -103,7 +100,8 @@ Registre aqui qualquer mudança de direção para o próximo agente.
 
 | Decisão | Motivo |
 |---|---|
-| **ENB em D8 (GPIO15)**, não em D3 (GPIO0) | GPIO0 é *strapping* de boot: precisa estar HIGH para sair do flash, e é o pino do botão FLASH. GPIO15 exige LOW no boot — que é exatamente o estado desejado (EN desligado = motores parados), e a placa já tem pull-down que garante isso. |
+| **Sem PWM (`ENA`/`ENB` desconectados, jumpers colocados)** | Controle apenas digital via `IN1..IN4` (velocidade fixa em 100%). Simplifica a fiação (só 4 pinos: D1, D2, D5, D6), libera D7/D8, remove `/speed` e o slider da UI, e evita o sobreaquecimento do L298N com PWM de alta frequência. |
+| **Se reativar PWM no futuro: ENB em D8 (GPIO15)**, não em D3 (GPIO0) | GPIO0 é *strapping* de boot: precisa estar HIGH para sair do flash, e é o pino do botão FLASH. GPIO15 exige LOW no boot — que é exatamente o estado desejado (EN desligado = motores parados), e a placa já tem pull-down que garante isso. |
 | **D0 (GPIO16) rejeitado para PWM** | O PWM é por software. Nos pinos 0–15 cada borda é **1 escrita** em `GPOS`/`GPOC` (barramento rápido); no GPIO16 exige **escrita extra** em `GP16O` (domínio RTC) — verificado em `core_esp8266_waveform_pwm.cpp` da core 3.1.2. Além disso a NodeMCU V3 pode ter o LED onboard nesse pino (carrega o PWM e faz piscar), não há relato oficial de instabilidade com múltiplos canais PWM, e GPIO16 é o único pino **sem pull-up interno**. *(Correção: a hipótese de que o nível baixo de ~1V ficaria "fora da spec" do L298N está ERRADA — o L298N aceita LOW até 1.5V, então 1V está dentro. Não usar esse argumento.)* |
 | **TX (GPIO1) / RX (GPIO3) intocáveis** | Ocupados pela Serial de debug e pelo chip USB-serial. |
 | **GPIO6–11 intocáveis** | Ligados à flash — uso derruba o sketch. |
@@ -137,7 +135,7 @@ e o esquema do módulo genérico de L298N.
 
 **Sobrecarga de corrente — sem risco**
 
-O limite do ESP8266 é **12 mA por pino** (I/O max, datasheet ESP8266EX). As 6
+O limite do ESP8266 é **12 mA por pino** (I/O max, datasheet ESP8266EX). As 4
 saídas ligam em **entradas TTL** do L298N (alta impedância) → consumo de
 **µA**, não mA. Folga superior a 99%. Não há resistor de limitação a montante.
 
@@ -172,26 +170,20 @@ GPIO ligado nesse mesmo pino e dirigindo LOW, cria-se um caminho de baixa
 impedância 5V → saída de 3,3 V → sobrecorrente e **dano permanente no GPIO**
 (ESP8266 **não tolera 5V**).
 
-- Jumper **removido** + GPIO ligado → EN vira entrada TTL passiva, µA. **Seguro.**
+- Jumper **colocado** + *sem* GPIO → **seguro e configuração atual** (motores habilitados em 100%).
 - Jumper **colocado** + GPIO ligado → **curto. Perigoso.**
-- Jumper **colocado** + *sem* GPIO → inofensivo (só ignora o PWM).
+- Jumper **removido** + GPIO ligado → EN vira entrada TTL passiva, µA. **Seguro** (se reativar PWM).
 
-**Boot — por que nada gira mesmo sem pull-down no ENA**
+**Boot — por que nada gira mesmo com jumpers ENA/ENB colocados**
 
 | Pino | Estado medido no boot | Efeito no L298N |
 |---|---|---|
 | D1/D2 (IN1/IN2) | **LOW** | lado esquerdo: ambos LOW = **freio** |
 | D5/D6 (IN3/IN4) | **HIGH** (~110 ms) | lado direito: ambos HIGH = **freio** |
-| D8 (GPIO15) → ENB | **LOW** (pull-down da placa) | lado direito **desabilitado** |
-| D7 (GPIO13) → ENA | **flutua** (placa não tem pull) | irrelevante: entradas em freio |
 
 Verdade da tabela L298N: entradas iguais = motor parado (freio rápido). Como
 cada lado nasce com as duas entradas no mesmo nível, **nenhum lado gira no
-boot**, mesmo com o ENA flutuando.
-
-**Reforço opcional (não obrigatório):** um pull-down de 10 kΩ de ENA
-(D7/GPIO13) para GND torna o comportamento à prova de ruído caso as entradas
-mudem de nível durante o boot. O ENB (D8) não precisa — a placa já tem.
+boot**, mesmo com os jumpers `ENA`/`ENB` colocados.
 
 **Outras causas de dano, fora dos GPIO**
 
@@ -206,9 +198,9 @@ mudem de nível durante o boot. O ENB (D8) não precisa — a placa já tem.
 
 | Pinos | Função alternativa |
 |---|---|
-| D5/D6/D7/D8 (GPIO14/12/13/15) | **SPI completa** (SCLK/MISO/MOSI/CS) — um display SPI não teria pinos livres |
+| D5/D6 (GPIO14/12) | Parte do barramento **SPI** (SCLK/MISO) — `D7` e `D8` estão livres |
 | D1/D2 (GPIO5/GPIO4) | **I2C padrão** (SCL/SDA) — um OLED I2C conflita com IN1/IN2 |
-| TX/RX (GPIO1/GPIO3) | Únicos realmente livres, hoje ocupados pela Serial |
+| TX/RX (GPIO1/GPIO3) | Ocupados pela Serial |
 
 ---
 
@@ -262,12 +254,11 @@ Marque todos antes de dizer que está pronto:
 **Interface**
 - [ ] Rede `Carrinho_4WD` aparece e conecta com `12345678`
 - [ ] `192.168.4.1` carrega a página; pontinho **verde** "Conectado"
-- [ ] Cruz de **4** setas, sem botão ■ parar, sem diagonais
-- [ ] Segurar ▲ → log `[MOTOR] FRENTE  Esq: +255  Dir: +255` e o carrinho anda
+- [ ] Cruz de **4** setas, sem botão ■ parar, sem diagonais, sem slider
+- [ ] Segurar ▲ → log `[MOTOR] FRENTE     Esq: +1  Dir: +1` e o carrinho anda
 - [ ] **Soltar → carrinho para na hora** (tipicamente < 100 ms; no pior caso,
       antes dos 600 ms do failsafe — o ponto é **não** depender do failsafe)
 - [ ] ◄ e ► giram no próprio eixo (lados em sentidos opostos)
-- [ ] Slider muda a velocidade; ao soltar, aplica (log com valores menores)
 
 **Failsafe (teste obrigatório — é a segurança do projeto)**
 - [ ] Com o carrinho andando, **fechar a aba** → para em ≤ 600 ms e log
@@ -277,8 +268,7 @@ Marque todos antes de dizer que está pronto:
 **HTTP**
 - [ ] `Invoke-RestMethod "http://192.168.4.1/ping"` retorna `pong`
 - [ ] `.../frente` retorna `OK`, depois `.../parar` retorna `OK`
-- [ ] `.../speed?v=100` retorna `100`
-- [ ] Rota inexistente → `404 Não encontrado`
+- [ ] Rota inexistente → `404 Nao encontrado`
 
 **Regressão de conexão**
 - [ ] Segurar uma seta por **30 s** seguidos sem travar a página
@@ -300,14 +290,14 @@ Invoke-RestMethod "http://192.168.4.1/parar"
 
 - **Idioma:** comentários, logs e textos da UI em **português**.
 - **Nomenclatura:** funções e variáveis em português (`mover`, `parar`,
-  `velocidade`, `ultimoComando`). Estruturas em PascalCase (`Comando`).
-- **Pinos:** sempre documentar como **D + GPIO** (`D8 (GPIO15)`), nunca só um.
+  `ultimoComando`). Estruturas em PascalCase (`Comando`).
+- **Pinos:** sempre documentar como **D + GPIO** (`D1 (GPIO5)`), nunca só um.
   É a causa #1 de erro de fiação na ESP8266.
 - **Constantes:** `constexpr` em `config.h`, em MAIÚSCULAS com underscore.
 - **Log:** usar a macro `dbg()` — nunca `Serial.printf` solto. Para silenciar,
   `#define DEBUG 0`.
-- **Movimento:** passar sempre por `mover()`. Não chamar `digitalWrite`/`analogWrite`
-  fora dela — é o único ponto que aplica PWM + sentido + log.
+- **Movimento:** passar sempre por `mover()`. Não chamar `digitalWrite`
+  fora dela — é o único ponto que aplica sentido + log.
 - **Escopo:** não adicionar bibliotecas novas sem justificativa; a RAM é curta.
 - **Estilo:** manter o padrão dos arquivos existentes (blocos de cabeçalho com
   `// ====`, comentários explicando o *porquê*, não o *o quê*).

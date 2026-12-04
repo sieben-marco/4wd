@@ -39,14 +39,6 @@ void registrarRotas() {
     server.send(200, "text/plain", "OK");
   });
 
-  // Velocidade 0-255
-  server.on("/speed", HTTP_GET, []() {
-    if (server.hasArg("v")) {
-      velocidade = constrain(server.arg("v").toInt(), 0, PWM_MAX);
-    }
-    server.send(200, "text/plain", String(velocidade));
-  });
-
   server.onNotFound([]() {
     server.send(404, "text/plain", "Nao encontrado");
   });

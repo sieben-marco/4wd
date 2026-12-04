@@ -39,7 +39,7 @@ serve uma interface de controle no navegador.
 
 - **NodeMCU ESP8266** (ESP-12E) — placa usada para desenvolver e testar
 - **Driver de motores** com entradas `IN1..IN4` e enables `ENA`/`ENB`
-  (L298N ou equivalente)
+  (L298N ou equivalente — jumpers `ENA`/`ENB` mantidos **colocados**, sem fios no NodeMCU)
 - **4 motores CC** de 3V-6v — 2 por lado
 - Bateria / fonte para os motores
 - Fios
@@ -72,7 +72,7 @@ Pinos que **não podem** ser usados:
 
 | Verificação | Situação |
 |---|---|
-| **Corrente** | Limite do ESP8266 é **12 mA por pino**. As 6 saídas alimentam entradas TTL do L298N, que consomem **µA**. Folga de mais de 99%. |
+| **Corrente** | Limite do ESP8266 é **12 mA por pino**. As 4 saídas alimentam entradas TTL do L298N, que consomem **µA**. Folga de mais de 99%. |
 | **Tensão HIGH** | ESP entrega **3,3 V**; o L298N precisa de **≥ 2,3 V**. Folga de 1,0 V. |
 | **Tensão LOW** | ESP entrega **≈ 0,1 V**; o L298N aceita até **1,5 V**. Folga de 1,4 V. |
 | **Conversão de nível** | Não é necessária — 3,3 V já é nível TTL válido. |
@@ -88,20 +88,22 @@ Pinos que **não podem** ser usados:
   interno (`INPUT_PULLUP`) basta para botões.
 - **D3 (GPIO0)** e **D4 (GPIO2)** — já têm pull-up externo de 10 kΩ na placa.
 
-No nosso projeto **todos os 6 sinais são saídas** indo para entradas passivas
+No nosso projeto **todos os 4 sinais são saídas** indo para entradas passivas
 do driver. Não há entrada flutuando, não há limite de corrente a respeitar e
 não há diferença de tensão a converter.
 
 ### ⚠️ O único risco real de curto: o jumper ENA/ENB
 
 O módulo de L298N usa o jumper para ligar o pino `ENA`/`ENB` ao **plano de
-+5V**. Se o pino do ESP estiver ligado ali ao mesmo tempo:
++5V**. Como este projeto **não liga fios do ESP em `ENA`/`ENB`**, manter os
+jumpers colocados é totalmente seguro (os motores ficam sempre habilitados em
+100%):
 
 | Situação | Resultado |
 |---|---|
-| Jumper **removido** + fio do ESP no pino | ✅ Seguro — vira entrada TTL passiva |
+| Jumper **colocado** + *sem* fio do ESP (configuração atual) | ✅ Seguro — motores habilitados em 100% |
 | Jumper **colocado** + fio do ESP no pino | ❌ **Curto: 5V na saída de 3,3V → queima o GPIO** |
-| Jumper **colocado** + *sem* fio do ESP | Inofensivo (só ignora o PWM) |
+| Jumper **removido** + fio do ESP no pino | ✅ Seguro (caso queira reativar PWM no futuro) |
 
 Por isso o passo 2 do checklist abaixo existe.
 
@@ -115,9 +117,9 @@ Por isso o passo 2 do checklist abaixo existe.
 
 | Pinos em uso | Função alternativa |
 |---|---|
-| D5/D6/D7/D8 | **SPI completa** — um display SPI não teria pinos livres |
+| D5/D6 | Parte do barramento **SPI** (SCLK/MISO) — `D7` e `D8` estão livres |
 | D1/D2 | **I2C padrão** — um OLED I2C conflita com IN1/IN2 |
-| TX/RX | Únicos livres, hoje ocupados pela Serial de debug |
+| TX/RX | Ocupados pela Serial de debug |
 
 ---
 
@@ -141,10 +143,9 @@ Por isso o passo 2 do checklist abaixo existe.
 
 Siga a tabela de pinagem acima. Confira:
 
-- [ ] Pino de enable direito do driver ligado em **D8 (GPIO15)** — *não em D3*
-- [ ] **Jumpers `ENA`/`ENB` removidos** ⚠️ *Com o jumper posto e o fio do ESP
-      ligado, você curto-circuita 5V na saída de 3,3V e queima o GPIO.
-      Veja "O único risco real de curto" acima.*
+- [ ] **Jumpers `ENA`/`ENB` colocados** no driver e **sem fios** ligados
+      neles ⚠️ *Nunca ligue um fio do ESP com o jumper posto — isso
+      curto-circuita 5V na saída de 3,3V e queima o GPIO.*
 - [ ] **GND comum** entre NodeMCU e driver (obrigatório)
 - [ ] Alimentação dos motores na fonte/bateria do driver, **não** no NodeMCU
 - [ ] Nenhum fio de tensão de motor encostando em pino do ESP
@@ -200,7 +201,6 @@ $cli = "C:\Program Files\Arduino IDE\resources\app\lib\backend\resources\arduino
 | Segurar ◄ | Gira à esquerda: lado esquerdo anda de ré, direito para frente |
 | Segurar ► | Gira à direita |
 | Soltar | Para |
-| Slider | Velocidade de 10% a 100% (PWM 0–255) |
 
 ---
 
@@ -216,12 +216,10 @@ Todos `GET`. Útil para testar no terminal ou integrar com outra coisa.
 | `/esquerda` | Gira à esquerda | `OK` |
 | `/direita` | Gira à direita | `OK` |
 | `/parar` | Para e desarma o failsafe | `OK` |
-| `/speed?v=0..255` | Define a velocidade | valor atual |
 | `/ping` | Keep-alive da interface | `pong` |
 
 ```powershell
 Invoke-RestMethod "http://192.168.4.1/frente"
-Invoke-RestMethod "http://192.168.4.1/speed?v=180"
 Invoke-RestMethod "http://192.168.4.1/parar"
 ```
 
@@ -239,7 +237,7 @@ O projeto é dividido em 5 arquivos — cada um com uma responsabilidade:
 | `web.h` | Interface HTML/CSS/JS (`INDEX_HTML` em PROGMEM) |
 | `4wd.ino` | `setup()` e `loop()` |
 
-**Para entender como o carrinho anda, leia `motores.h` inteiro** — são ~75
+**Para entender como o carrinho anda, leia `motores.h` inteiro** — são ~64
 linhas e toda a lógica de movimento está lá.
 
 ---
@@ -253,8 +251,6 @@ Tudo o que costuma mudar está em `config.h`:
 | Mudar nome/senha do Wi-Fi | `WIFI_SSID`, `WIFI_SENHA` |
 | Mudar o hostname | `MDNS_NOME` |
 | Mudar o tempo do failsafe | `TIMEOUT_MS` (padrão 600) |
-| Mudar a velocidade máxima | `PWM_MAX` (padrão 255) |
-| Tirar o zumbido do motor | `PWM_FREQ_HZ` (não usar, sobreaquece L928N) — já está em 20000 |
 | Desligar os logs | `#define DEBUG 0` |
 
 Para **remover os logs por completo** (economiza flash), troque `DEBUG` para `0`.
@@ -265,13 +261,12 @@ Para **remover os logs por completo** (economiza flash), troque `DEBUG` para `0`
 
 | Sintoma | Causa provável |
 |---|---|
-| Não sobe do flash / entra em modo de gravação sozinho | Algo puxando **GPIO0 (D3)** para baixo — confira se o fio saiu de D3 |
-| Anda sempre em velocidade máxima | Jumper `ENA`/`ENB` colocados no driver (PWM ignorado) |
+| Não sobe do flash / entra em modo de gravação sozinho | Algo puxando **GPIO0 (D3)** para baixo — confira se nenhum fio está em D3 |
+| Motores não giram apesar do log aparecer | Jumpers `ENA`/`ENB` removidos no driver (sem jumper nem PWM, o driver fica desabilitado) |
 | Um lado não anda | Confira IN1/IN2 (D1/D2) ou IN3/IN4 (D5/D6); confira GND comum |
 | Anda ao contrário | Inverta os fios de um dos motores **ou** inverta os sinais na tabela `COMANDOS[]` |
 | Para sozinho depois de ~0,6 s | Failsafe normal: falta o heartbeat — veja se a página está aberta |
 | LED vermelho "Desconectado" | Celular saiu da rede `Carrinho_4WD` |
-| Zumbido no motor | `PWM_FREQ_HZ` baixo — use 20000 (não usar, sobrecarregado L298N) |
 | Carrega e reinicia ao acelerar | Fonte/bateria fraca — os motores puxam a 3,3V |
 
 ### Monitor serial
@@ -283,7 +278,7 @@ Ferramentas → Monitor Serial → **115200 baud**. Você verá:
 [WiFi] IP:   192.168.4.1
 [mDNS] carrinho.local ativo
 [HTTP] Servidor iniciado
-[MOTOR] FRENTE      Esq: +255  Dir: +255
+[MOTOR] FRENTE     Esq: +1  Dir: +1
 [FAILSAFE] Timeout de comando acionado
 ```
 
