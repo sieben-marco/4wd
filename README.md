@@ -98,6 +98,15 @@ Os desenhos vetoriais prontos para máquina de corte a laser estão na pasta
 3. Encaixe as **4 rodas** nos eixos dos motores.
 4. Deixe o espaço superior do chassi livre para apoiar e prender a **Ponte H L298N**, o **NodeMCU ESP8266** e a **bateria/power bank** (você pode fixar com abraçadeiras plásticas ou fita dupla-face depois de testar os fios).
 
+### Vídeo demonstrativo da montagem física
+
+https://github.com/user-attachments/assets/a1b801e2-5186-4f94-875c-f244bfe86d25
+
+> **Download / cópia offline:** caso o vídeo acima não carregue ou você queira
+> baixá-lo para assistir sem internet, o arquivo `.mp4` também está salvo
+> diretamente no repositório em
+> [`recursos/montagem-fisica.mp4`](recursos/montagem-fisica.mp4).
+
 ---
 
 ## 4. Passo 2 - Preparar o computador (Arduino IDE)
@@ -422,7 +431,7 @@ responsabilidade:
 | [`motores.h`](motores.h) | Tabela única `COMANDOS[]`, `mover()`, `parar()` e `iniciarMotores()` |
 | [`rotas.h`](rotas.h) | Registro das rotas HTTP a partir da tabela `COMANDOS[]` |
 | [`web.h`](web.h) | Interface HTML/CSS/JS completa armazenada em `PROGMEM` |
-| [`recursos/`](recursos/) | Moldes `.svg` de corte a laser do chassi/espaçadores e diagramas elétricos `.png` |
+| [`recursos/`](recursos/) | Moldes `.svg` de corte a laser do chassi/espaçadores, diagramas elétricos `.png` e vídeo da montagem física ([`montagem-fisica.mp4`](recursos/montagem-fisica.mp4)) |
 
 > **Para entender como o carrinho anda, leia [`motores.h`](motores.h) inteiro**
 > - são ~64 linhas com toda a lógica de movimento.
